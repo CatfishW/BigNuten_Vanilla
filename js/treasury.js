@@ -20,6 +20,10 @@
 const PAYROLL_QUEUE_URL =
   'https://raw.githubusercontent.com/TheJollyLaMa/BigNuten_Vanilla/main/payroll-queue.json';
 
+/** GitHub API endpoint for open repo issues used by bounty coverage checks. */
+const BOUNTY_ISSUES_API_URL =
+  'https://api.github.com/repos/TheJollyLaMa/BigNuten_Vanilla/issues';
+
 /** Fallback treasury contract address (Optimism Mainnet deployment). */
 const DEFAULT_TREASURY_ADDRESS = '0x143cC41AC075FFA40be1993827DA6ffB4638A363';
 
@@ -111,6 +115,71 @@ export async function getTreasuryBalance() {
   const treasury = new ethers.Contract(treasuryAddress, abi, provider);
   const balanceWei = await treasury.getBalance();
   return Number(ethers.formatEther(balanceWei));
+}
+
+// ─── Exported: getBountyCoverage ─────────────────────────────────────────────
+
+const BOUNTY_LABEL_RE = /^(test-)?bounty:\s*(\d+(?:\.\d+)?)\s*bnut$/i;
+
+/**
+ * Calculate whether the treasury can cover all open issue bounties.
+ *
+ * Reads open GitHub issues and sums labels shaped like:
+ *   - bounty: 1 BNUT
+ *   - test-bounty: 0.5 BNUT
+ *
+ * @param {number | null} treasuryBalance Optional known treasury balance.
+ * @returns {Promise<{treasuryBalance: number, requiredBnut: number, surplusBnut: number, canFulfill: boolean, issueCount: number, issues: Array}>}
+ */
+export async function getBountyCoverage(treasuryBalance = null) {
+  const issues = [];
+
+  for (let page = 1; page <= 5; page++) {
+    const res = await fetch(
+      `${BOUNTY_ISSUES_API_URL}?state=open&per_page=100&page=${page}&t=${Date.now()}`
+    );
+    if (!res.ok) {
+      throw new Error(`Could not fetch open bounty issues from GitHub (${res.status}).`);
+    }
+
+    const batch = await res.json();
+    if (!Array.isArray(batch) || batch.length === 0) break;
+
+    for (const issue of batch) {
+      if (issue.pull_request) continue;
+
+      for (const label of issue.labels || []) {
+        const match = BOUNTY_LABEL_RE.exec(label.name || '');
+        if (!match) continue;
+
+        issues.push({
+          number: issue.number,
+          title: issue.title,
+          url: issue.html_url,
+          label: label.name,
+          type: match[1] ? 'test-bounty' : 'bounty',
+          amount: Number(match[2]),
+        });
+      }
+    }
+
+    if (batch.length < 100) break;
+  }
+
+  const balance = typeof treasuryBalance === 'number'
+    ? treasuryBalance
+    : await getTreasuryBalance();
+  const requiredBnut = issues.reduce((sum, issue) => sum + issue.amount, 0);
+  const surplusBnut = balance - requiredBnut;
+
+  return {
+    treasuryBalance: balance,
+    requiredBnut,
+    surplusBnut,
+    canFulfill: surplusBnut >= 0,
+    issueCount: issues.length,
+    issues,
+  };
 }
 
 // ─── Exported: isTreasuryOwner ────────────────────────────────────────────────

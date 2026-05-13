@@ -4374,6 +4374,112 @@ svg text {
   border-color: rgba(0, 229, 255, 0.6);
 }
 
+.bounty-coverage-slot {
+  margin: 0.7rem 0 1rem;
+}
+
+.bounty-coverage-card {
+  border: 1px solid rgba(0, 229, 255, 0.18);
+  border-radius: 8px;
+  padding: 0.7rem 0.85rem;
+  background: rgba(0, 0, 60, 0.35);
+}
+
+.bounty-coverage-card--surplus {
+  border-color: rgba(0, 255, 136, 0.38);
+  background: rgba(0, 180, 100, 0.08);
+}
+
+.bounty-coverage-card--deficit {
+  border-color: rgba(255, 68, 68, 0.45);
+  background: rgba(255, 68, 68, 0.08);
+}
+
+.bounty-coverage-header {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  align-items: center;
+  font-size: 0.86rem;
+  color: #e8fbff;
+  margin-bottom: 0.55rem;
+}
+
+.bounty-coverage-header span {
+  color: #aacfdd;
+  font-size: 0.78rem;
+  white-space: nowrap;
+}
+
+.bounty-coverage-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+
+.bounty-coverage-grid > div {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 6px;
+  padding: 0.4rem 0.5rem;
+}
+
+.bounty-coverage-label {
+  color: #7a9aa8;
+  font-size: 0.68rem;
+  text-transform: uppercase;
+  margin-bottom: 0.15rem;
+}
+
+.bounty-coverage-grid strong {
+  color: #00e5ff;
+  font-size: 0.95rem;
+}
+
+.bounty-coverage-card--surplus .bounty-coverage-grid strong:last-child {
+  color: #00ff88;
+}
+
+.bounty-coverage-card--deficit .bounty-coverage-grid strong:last-child {
+  color: #ff6b6b;
+}
+
+.bounty-coverage-issues,
+.bounty-coverage-error {
+  margin: 0.55rem 0 0;
+  font-size: 0.78rem;
+  color: #aacfdd;
+  line-height: 1.5;
+}
+
+.bounty-coverage-error {
+  color: #ff6b6b;
+}
+
+.bounty-coverage-link {
+  color: #00e5ff;
+  text-decoration: none;
+}
+
+.bounty-coverage-link:hover {
+  text-decoration: underline;
+}
+
+@media (max-width: 640px) {
+  .bounty-coverage-header,
+  .bounty-coverage-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .bounty-coverage-header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}
+
 /* Bounty Bot pause toggle */
 .payroll-bot-toggle-card {
   background: rgba(0, 0, 60, 0.45);

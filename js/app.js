@@ -1,6 +1,6 @@
 import { initDnftPayPalPurchase, initDnftStripePurchase, listDecentEscrowPlans, createDecentEscrowPlan, deactivateDecentEscrowPlan, getDecentEscrowSubscribers } from './subscription.js';
 import { displayProposals, createProposal, isProposer, isAdmin, getBnutBalance, addProposer, removeProposer, mintBnutToAddress } from './governance.js';
-import { loadPayrollQueue, getTreasuryBalance, isTreasuryOwner, settlePayroll, isIssuePaid, getContributorPaidEvents } from './treasury.js';
+import { loadPayrollQueue, getTreasuryBalance, getBountyCoverage, isTreasuryOwner, settlePayroll, isIssuePaid, getContributorPaidEvents } from './treasury.js';
 import { settleDataSharingRewards } from './dataSharing.js';
 import { getUserTimezone, setUserTimezone, formatInUserTz, getTodayInUserTz, getDateInUserTz, getDayCycleStart, setDayCycleStart, DAY_CYCLE_DEFAULT, getCurrentTimeInUserTz, getGroupedTimezones } from './timezone.js';
 import { initDataControl, getStorageMode, setStorageMode, exportDataAsJSON, importDataFromJSONFile, STORAGE_MODE_LABELS } from './dataControl.js';
@@ -9,6 +9,50 @@ import { initFeelingsWheel, openFeelingsModal } from './feelingsWheel.js';
 import { initChakraAura, refreshChakraAura, isChakraAuraEnabled, setChakraAuraEnabled } from './chakra.js';
 import { initCompetitions, loadCompetitionsList } from './competitions.js';
 import { initYogaFlow } from './yoga.js';
+
+function renderBountyCoverageCard(targetId, coverage) {
+  const target = document.getElementById(targetId);
+  if (!target) return;
+
+  const fmt = value => Number(value || 0).toLocaleString(undefined, {
+    maximumFractionDigits: 4,
+  });
+  const stateClass = coverage.canFulfill
+    ? 'bounty-coverage-card--surplus'
+    : 'bounty-coverage-card--deficit';
+  const stateText = coverage.canFulfill
+    ? 'Treasury can fulfill all open bounties'
+    : 'Treasury cannot fulfill all open bounties';
+  const sampleIssues = coverage.issues.slice(0, 5).map(issue =>
+    `<a href="${issue.url}" target="_blank" rel="noopener" class="bounty-coverage-link">#${issue.number}</a>` +
+    ` <span>${issue.amount} BNUT</span>`
+  ).join(' · ');
+  const moreCount = Math.max(coverage.issues.length - 5, 0);
+
+  target.innerHTML = `
+    <div class="bounty-coverage-card ${stateClass}">
+      <div class="bounty-coverage-header">
+        <strong>${stateText}</strong>
+        <span>${coverage.issueCount} open label(s)</span>
+      </div>
+      <div class="bounty-coverage-grid">
+        <div>
+          <span class="bounty-coverage-label">Treasury BNUT</span>
+          <strong>${fmt(coverage.treasuryBalance)}</strong>
+        </div>
+        <div>
+          <span class="bounty-coverage-label">Required BNUT</span>
+          <strong>${fmt(coverage.requiredBnut)}</strong>
+        </div>
+        <div>
+          <span class="bounty-coverage-label">Deficit / Surplus</span>
+          <strong>${fmt(coverage.surplusBnut)}</strong>
+        </div>
+      </div>
+      ${sampleIssues ? `<p class="bounty-coverage-issues">${sampleIssues}${moreCount ? ` · +${moreCount} more` : ''}</p>` : ''}
+    </div>
+  `;
+}
 
 // --- Raw Food Modal Logic ---
 document.addEventListener('DOMContentLoaded', () => {
@@ -6706,6 +6750,16 @@ document.addEventListener('DOMContentLoaded', () => {
           balanceEl.textContent = `🏦 Treasury: ${bal.toLocaleString(undefined, { maximumFractionDigits: 2 })} BNUT`;
         }
         if (healthEl) healthEl.style.display = 'block';
+        try {
+          const coverage = await getBountyCoverage(bal);
+          renderBountyCoverageCard('payroll-bounty-coverage', coverage);
+        } catch (coverageErr) {
+          const coverageEl = document.getElementById('payroll-bounty-coverage');
+          if (coverageEl) {
+            coverageEl.innerHTML =
+              `<p class="bounty-coverage-error">Could not load bounty coverage: ${coverageErr.message}</p>`;
+          }
+        }
 
         // Apply health thresholds
         const owed = _totalBNUTOwed;
@@ -7303,13 +7357,24 @@ document.addEventListener('DOMContentLoaded', () => {
 
         // Treasury wallet balance
         let treasuryBal = '—';
+        let treasuryBalNum = 0;
         if (TREASURY_ADDR && TREASURY_ADDR !== '0x0000000000000000000000000000000000000000') {
           try {
             const balWei = await bnut.balanceOf(TREASURY_ADDR);
+            treasuryBalNum = Number(ethers.formatEther(balWei));
             treasuryBal = fmt(balWei) + ' BNUT';
           } catch (_) { /* treasury not deployed */ }
         }
         if (el('treasury-wallet-bal')) el('treasury-wallet-bal').textContent = treasuryBal;
+        try {
+          const coverage = await getBountyCoverage(treasuryBalNum);
+          renderBountyCoverageCard('treasury-bounty-coverage', coverage);
+        } catch (coverageErr) {
+          if (el('treasury-bounty-coverage')) {
+            el('treasury-bounty-coverage').innerHTML =
+              `<p class="bounty-coverage-error">Could not load bounty coverage: ${coverageErr.message}</p>`;
+          }
+        }
 
       } catch (err) {
         console.warn('[treasury] loadTreasuryMetrics error:', err.message);
